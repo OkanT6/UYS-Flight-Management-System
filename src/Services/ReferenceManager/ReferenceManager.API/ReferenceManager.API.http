@@ -1,0 +1,6 @@
+@ReferenceManager.API_HostAddress = http://localhost:5159
+
+GET {{ReferenceManager.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

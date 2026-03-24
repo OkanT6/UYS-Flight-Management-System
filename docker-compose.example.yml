@@ -1,0 +1,256 @@
+version: "3.8"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# UYS - Flight Management System - Docker Compose (EXAMPLE)
+# ═══════════════════════════════════════════════════════════════════════════════
+# Copy this file as docker-compose.yml and replace all <YOUR_*> placeholders.
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# PORT MAP:
+# ┌──────────────────────────────────────────────────────────┐
+# │ Service              │ HTTP  │ HTTPS │ Description       │
+# ├──────────────────────────────────────────────────────────┤
+# │ ApiGateway           │ 5000  │ 5001  │ Main entry point  │
+# │ IdentityService      │ 5002  │ 5003  │ Auth & Users      │
+# │ FlightService        │ 5004  │ 5005  │ Flight ops        │
+# │ ReferenceManager     │ 5006  │ 5007  │ Reference data    │
+# │ FlightArchive        │ 5008  │ 5009  │ Kafka consumer    │
+# ├──────────────────────────────────────────────────────────┤
+# │ MySQL (Identity)     │ 3307  │ -     │ identity_db       │
+# │ MySQL (Flight)       │ 3308  │ -     │ flight_db         │
+# │ MySQL (Reference)    │ 3309  │ -     │ reference_db      │
+# │ PostgreSQL (Archive) │ 5432  │ -     │ archive_db        │
+# │ Redis                │ 6379  │ -     │ Cache & Tokens    │
+# │ Kafka                │ 9092  │ -     │ Event broker      │
+# │ Zookeeper            │ 2181  │ -     │ Kafka coordinator │
+# │ Redis Commander      │ 8081  │ -     │ Redis UI          │
+# │ Kafka UI             │ 8090  │ -     │ Kafka UI          │
+# └──────────────────────────────────────────────────────────┘
+
+services:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # MYSQL - Identity Database
+  # ═══════════════════════════════════════════════════════════════════════════
+  mysql-identity:
+    image: mysql:8.0
+    container_name: uys-mysql-identity
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: <YOUR_MYSQL_PASSWORD>
+      MYSQL_DATABASE: identity_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_identity_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p<YOUR_MYSQL_PASSWORD>"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # MYSQL - Flight Database
+  # ═══════════════════════════════════════════════════════════════════════════
+  mysql-flight:
+    image: mysql:8.0
+    container_name: uys-mysql-flight
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: <YOUR_MYSQL_PASSWORD>
+      MYSQL_DATABASE: flight_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_flight_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p<YOUR_MYSQL_PASSWORD>"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # MYSQL - Reference Database
+  # ═══════════════════════════════════════════════════════════════════════════
+  mysql-reference:
+    image: mysql:8.0
+    container_name: uys-mysql-reference
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: <YOUR_MYSQL_PASSWORD>
+      MYSQL_DATABASE: reference_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3309:3306"
+    volumes:
+      - mysql_reference_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p<YOUR_MYSQL_PASSWORD>"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # POSTGRESQL - Archive Database
+  # ═══════════════════════════════════════════════════════════════════════════
+  postgres-archive:
+    image: postgres:16-alpine
+    container_name: uys-postgres-archive
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: <YOUR_POSTGRES_PASSWORD>
+      POSTGRES_DB: archive_db
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_archive_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d archive_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # REDIS
+  # ═══════════════════════════════════════════════════════════════════════════
+  redis:
+    image: redis:7-alpine
+    container_name: uys-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # REDIS COMMANDER
+  # ═══════════════════════════════════════════════════════════════════════════
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: uys-redis-commander
+    restart: unless-stopped
+    environment:
+      - REDIS_HOSTS=Flight_Cache_DB0:redis:6379:0,Identity_Token_DB1:redis:6379:1
+    ports:
+      - "8081:8081"
+    networks:
+      - uys-network
+    depends_on:
+      - redis
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # ZOOKEEPER
+  # ═══════════════════════════════════════════════════════════════════════════
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: uys-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_log:/var/lib/zookeeper/log
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # KAFKA
+  # ═══════════════════════════════════════════════════════════════════════════
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: uys-kafka
+    restart: unless-stopped
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - uys-network
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # KAFKA UI
+  # ═══════════════════════════════════════════════════════════════════════════
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: uys-kafka-ui
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: UYS-Kafka
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+      DYNAMIC_CONFIG_ENABLED: "true"
+    depends_on:
+      - kafka
+      - zookeeper
+    networks:
+      - uys-network
+
+volumes:
+  mysql_identity_data:
+    name: uys-mysql-identity-data
+  mysql_flight_data:
+    name: uys-mysql-flight-data
+  mysql_reference_data:
+    name: uys-mysql-reference-data
+  postgres_archive_data:
+    name: uys-postgres-archive-data
+  redis_data:
+    name: uys-redis-data
+  zookeeper_data:
+    name: uys-zookeeper-data
+  zookeeper_log:
+    name: uys-zookeeper-log
+  kafka_data:
+    name: uys-kafka-data
+
+networks:
+  uys-network:
+    name: uys-network
+    driver: bridge

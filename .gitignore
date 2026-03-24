@@ -1,0 +1,66 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# UYS - Flight Management System - .gitignore
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ─── Build Results ───────────────────────────────────────────────────────────
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# ─── Visual Studio ───────────────────────────────────────────────────────────
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.csproj.user
+*.slnLaunch.user
+
+# ─── NuGet ───────────────────────────────────────────────────────────────────
+*.nupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+
+# ─── Sensitive Configuration (CRITICAL - DO NOT REMOVE) ─────────────────────
+**/appsettings.json
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.*.json
+!**/appsettings.Example.json
+docker-compose.yml
+!docker-compose.example.yml
+
+# ─── Secrets & Certificates ─────────────────────────────────────────────────
+*.pfx
+*.p12
+*.pem
+*.key
+secrets.json
+
+# ─── OS Files ────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── IDE / Editors ───────────────────────────────────────────────────────────
+.idea/
+*.swp
+*.swo
+*~
+.vscode/
+
+# ─── Docker ──────────────────────────────────────────────────────────────────
+docker-compose.override.yml
+
+# ─── Misc ────────────────────────────────────────────────────────────────────
+*.cache
+*.tmp
+launchSettings.json
